@@ -280,20 +280,17 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
         ])
 
     reply_markup = {"inline_keyboard": inline_keyboard}
-    photo_file = "background.jpg"
 
-    # Отправляем фото с фона приложения с подписью как ответ:
-    sent_photo = send_telegram_photo(chat_id, photo_file, text, reply_markup, reply_to_message_id)
-    if not sent_photo:
-        payload = {
-            "chat_id": chat_id,
-            "text": text,
-            "parse_mode": "HTML",
-            "reply_markup": reply_markup
-        }
-        if reply_to_message_id:
-            payload["reply_to_message_id"] = reply_to_message_id
-        telegram_api("sendMessage", payload)
+    # Отправляем текстовое приветственное сообщение с кнопками (без фото)
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "reply_markup": reply_markup
+    }
+    if reply_to_message_id:
+        payload["reply_to_message_id"] = reply_to_message_id
+    telegram_api("sendMessage", payload)
 
 
 def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
