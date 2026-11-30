@@ -3,12 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>VERTEX | Ткани из Китая и Турции — Оптом и в розницу</title>
     <!-- Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js"></script>
+    <script src="app.js?v=2.2"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
     <style>
@@ -409,9 +412,10 @@
                             </button>
 
                             <!-- Кнопка быстрого заказа через Telegram (@userr9745) -->
-                            <a :href="'https://t.me/userr9745'" 
+                            <a href="https://t.me/userr9745" 
                                target="_blank"
-                               @click.prevent="orderInTelegram(p)" 
+                               rel="noopener"
+                               @click="orderInTelegram(p, $event)" 
                                class="flex items-center justify-center gap-2.5 w-full py-3 sm:py-3.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl sm:rounded-2xl font-black uppercase text-[10px] sm:text-[11px] tracking-[0.2em] transition duration-300 shadow-lg active:scale-98">
                                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.121l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.832.942z"/></svg>
                                 <span>Заказать в Telegram</span>
@@ -540,9 +544,10 @@
                     </div>
 
                     <!-- КНОПКА ЗАКАЗА В TELEGRAM (@userr9745) -->
-                    <a :href="'https://t.me/userr9745'" 
+                    <a href="https://t.me/userr9745" 
                        target="_blank"
-                       @click.prevent="orderInTelegram(modalProduct)" 
+                       rel="noopener"
+                       @click="orderInTelegram(modalProduct, $event)" 
                        class="flex items-center justify-center gap-3 w-full py-3.5 bg-sky-500 hover:bg-sky-600 text-white rounded-2xl font-black uppercase text-xs tracking-[0.2em] transition duration-300 shadow-xl active:scale-98">
                         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.121l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.832.942z"/></svg>
                         <span>Заказать в Telegram</span>

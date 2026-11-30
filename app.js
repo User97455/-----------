@@ -592,24 +592,51 @@ window.megatextileCloud = function () {
         },
 
         // Заказ через Telegram — прямой переход на профиль @userr9745
-        orderInTelegram(product) {
+        orderInTelegram(product, event) {
             this.haptic('medium');
-            const targetUsername = 'userr9745';
-            const tgLink = `https://t.me/${targetUsername}`;
+            const username = 'userr9745';
+            const tgWebUrl = `https://t.me/${username}`;
+            const tgProtocol = `tg://resolve?domain=${username}`;
 
-            // Копируем текст заказа в буфер обмена для удобства покупателя
-            if (product && product.name && navigator.clipboard && navigator.clipboard.writeText) {
-                const orderText = `Здравствуйте! Меня интересует мебельная ткань: ${product.name} (${product.category || ''}), цена: ${product.price || ''} ₽/м.`;
-                navigator.clipboard.writeText(orderText).catch(() => {});
+            // Копируем описание ткани в буфер (в безопасном try-catch)
+            try {
+                if (product && product.name && navigator.clipboard && navigator.clipboard.writeText) {
+                    const orderText = `Здравствуйте! Меня интересует мебельная ткань: ${product.name} (${product.category || ''}), цена: ${product.price || ''} ₽/м.`;
+                    navigator.clipboard.writeText(orderText).catch(() => {});
+                }
+            } catch (e) {}
+
+            const tg = window.Telegram?.WebApp;
+
+            // Если открыто внутри Telegram WebApp (Mini App):
+            if (tg) {
+                if (event && event.preventDefault) event.preventDefault();
+
+                // 1. Официальный метод Telegram Mini App SDK
+                try {
+                    if (typeof tg.openTelegramLink === 'function') {
+                        tg.openTelegramLink(tgWebUrl);
+                    }
+                } catch (e) {}
+
+                // 2. Альтернативный метод tg.openLink
+                try {
+                    if (typeof tg.openLink === 'function') {
+                        tg.openLink(tgWebUrl);
+                    }
+                } catch (e) {}
+
+                // 3. Прямой переход по системному протоколу Telegram
+                try {
+                    window.location.href = tgProtocol;
+                } catch (e) {}
+                return;
             }
 
-            // Перенаправление на профиль @userr9745
-            if (this.tg && this.tg.openTelegramLink) {
-                this.tg.openTelegramLink(tgLink);
-            } else if (this.tg && this.tg.openLink) {
-                this.tg.openLink(tgLink);
-            } else {
-                window.open(tgLink, '_blank');
+            // В обычном браузере (Safari / Chrome на телефоне или ПК):
+            // Если есть event — НЕ вызываем preventDefault, чтобы сработал нативный переход по ссылке.
+            if (!event) {
+                window.open(tgWebUrl, '_blank');
             }
         },
 
