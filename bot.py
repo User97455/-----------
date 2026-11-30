@@ -41,7 +41,10 @@ API_BASE = f"https://api.telegram.org/bot{BOT_TOKEN}"
 def telegram_api(method: str, data: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Выполняет запрос к Telegram Bot API."""
     url = f"{API_BASE}/{method}"
-    headers = {"Content-Type": "application/json"}
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (VertexBot/2.0)"
+    }
     payload = json.dumps(data or {}).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers=headers)
     try:
@@ -74,7 +77,10 @@ def set_bot_avatar(photo_path: str) -> bool:
         return False
     url = f"{API_BASE}/setMyProfilePhoto"
     boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
-    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    headers = {
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+        "User-Agent": "Mozilla/5.0 (VertexBot/2.0)"
+    }
     try:
         with open(photo_path, "rb") as f:
             photo_bytes = f.read()
@@ -127,7 +133,10 @@ def send_telegram_photo(chat_id: int, photo_path: str, caption: str, reply_marku
         return False
     url = f"{API_BASE}/sendPhoto"
     boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
-    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    headers = {
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+        "User-Agent": "Mozilla/5.0 (VertexBot/2.0)"
+    }
     try:
         with open(photo_path, "rb") as f:
             photo_bytes = f.read()
@@ -225,7 +234,8 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
         f"▫️ <b>Свайп фото:</b> листайте фотографии тканей пальцем влево и вправо\n"
         f"▫️ <b>Коллекции:</b> Велюр, Жаккард, Шенилл, Рогожка, Кожа, Однотонка, Пано\n"
         f"▫️ <b>Доставка:</b> по всему Кавказу (в рулонах и нарезкой от 1 метра)\n"
-        f"▫️ <b>Быстрый заказ:</b> напрямую в Telegram (@userr9745) или WhatsApp\n\n"
+        f"▫️ <b>Быстрый заказ:</b> напрямую в Telegram (@userr9745) или WhatsApp\n"
+        f"▫️ <b>Телефон:</b> {MANAGER_PHONE}\n\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n"
         f"👇 <b>НАЖМИТЕ КНОПКУ НИЖЕ ДЛЯ ПЕРЕХОДА В КАТАЛОГ:</b> 👇"
     )
@@ -253,10 +263,6 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
             {
                 "text": "💬 Заказать в WhatsApp",
                 "url": MANAGER_WHATSAPP
-            },
-            {
-                "text": "📞 Позвонить",
-                "url": f"tel:{MANAGER_PHONE.replace(' ', '').replace('-', '').replace('(', '').replace(')', '')}"
             }
         ]
     ]
@@ -399,7 +405,14 @@ def run_bot():
         return
 
     print("Проверка подключения к Telegram Bot API...")
-    me = telegram_api("getMe")
+    me = None
+    for attempt in range(5):
+        me = telegram_api("getMe")
+        if me and me.get("ok"):
+            break
+        print(f"Повторная попытка подключения к Telegram ({attempt + 1}/5)...")
+        time.sleep(2)
+
     if not me or not me.get("ok"):
         print(f"❌ Ошибка подключения: проверьте правильность BOT_TOKEN: {BOT_TOKEN}")
         return
