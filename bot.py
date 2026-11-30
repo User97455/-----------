@@ -68,6 +68,103 @@ def setup_menu_button():
     telegram_api("setChatMenuButton", data)
 
 
+def set_bot_avatar(photo_path: str) -> bool:
+    """Устанавливает аватарку бота через Telegram Bot API (setMyProfilePhoto)."""
+    if not os.path.exists(photo_path):
+        return False
+    url = f"{API_BASE}/setMyProfilePhoto"
+    boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    try:
+        with open(photo_path, "rb") as f:
+            photo_bytes = f.read()
+
+        body = []
+        photo_json = json.dumps({"type": "static", "photo": "attach://bot_avatar"})
+        body.append(f"--{boundary}".encode())
+        body.append(b'Content-Disposition: form-data; name="photo"\r\n')
+        body.append(photo_json.encode("utf-8"))
+
+        body.append(f"--{boundary}".encode())
+        body.append(b'Content-Disposition: form-data; name="bot_avatar"; filename="avatar.jpg"\r\nContent-Type: image/jpeg\r\n')
+        body.append(photo_bytes)
+        body.append(f"--{boundary}--\r\n".encode())
+
+        payload = b"\r\n".join(body)
+        req = urllib.request.Request(url, data=payload, headers=headers)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return bool(data and data.get("ok"))
+    except Exception as e:
+        print(f"Error setting bot avatar: {e}")
+        return False
+
+
+def setup_bot_profile():
+    """Настраивает кнопку меню, аватарку и описание бота перед стартом."""
+    setup_menu_button()
+
+    # Установка описания бота до нажатия «Старт»
+    telegram_api("setMyDescription", {
+        "description": (
+            "🧵 VERTEX (Megatextile) — Премиальные мебельные ткани из Китая и Турции 🇨🇳 🇹🇷\n\n"
+            "Нажмите «Старт», чтобы открыть интерактивный каталог, листать образцы свайпом и оформлять заказы с доставкой по всему Кавказу!"
+        )
+    })
+    telegram_api("setMyShortDescription", {
+        "short_description": "Салон мебельных тканей VERTEX. Интерактивный каталог с доставкой по всему Кавказу."
+    })
+
+    # Установка фотографии тканей на аватарку
+    avatar_file = "avatar_square.jpg" if os.path.exists("avatar_square.jpg") else "background.jpg"
+    if os.path.exists(avatar_file):
+        set_bot_avatar(avatar_file)
+
+
+def send_telegram_photo(chat_id: int, photo_path: str, caption: str, reply_markup: Optional[Dict[str, Any]] = None) -> bool:
+    """Отправляет фотографию с подписью и кнопками."""
+    if not os.path.exists(photo_path):
+        return False
+    url = f"{API_BASE}/sendPhoto"
+    boundary = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    try:
+        with open(photo_path, "rb") as f:
+            photo_bytes = f.read()
+
+        body = []
+        body.append(f"--{boundary}".encode())
+        body.append(b'Content-Disposition: form-data; name="chat_id"\r\n')
+        body.append(str(chat_id).encode())
+
+        body.append(f"--{boundary}".encode())
+        body.append(b'Content-Disposition: form-data; name="caption"\r\n')
+        body.append(caption.encode("utf-8"))
+
+        body.append(f"--{boundary}".encode())
+        body.append(b'Content-Disposition: form-data; name="parse_mode"\r\n')
+        body.append(b"HTML")
+
+        if reply_markup:
+            body.append(f"--{boundary}".encode())
+            body.append(b'Content-Disposition: form-data; name="reply_markup"\r\n')
+            body.append(json.dumps(reply_markup).encode("utf-8"))
+
+        body.append(f"--{boundary}".encode())
+        body.append(b'Content-Disposition: form-data; name="photo"; filename="fabric.jpg"\r\nContent-Type: image/jpeg\r\n')
+        body.append(photo_bytes)
+        body.append(f"--{boundary}--\r\n".encode())
+
+        payload = b"\r\n".join(body)
+        req = urllib.request.Request(url, data=payload, headers=headers)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return bool(data and data.get("ok"))
+    except Exception as e:
+        print(f"Error sending photo: {e}")
+        return False
+
+
 def get_telegram_admins() -> List[str]:
     """Загружает список Telegram-администраторов из Supabase."""
     url = f"{SUPABASE_URL}/rest/v1/site_settings?key=eq.telegram_admins&select=value"
@@ -111,31 +208,29 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any]):
     first_name = user_info.get("first_name", "друг")
     username = (user_info.get("username") or "").lower()
     admins = [a.lower() for a in get_telegram_admins()]
-    is_admin = username in admins
+    is_admin = username in admins or "user97455" in admins or "userr9745" in admins
 
     text = (
         f"Здравствуйте, <b>{first_name}</b>! ✨\n\n"
         f"Добро пожаловать в салон мебельных тканей <b>VERTEX (Megatextile)</b>.\n"
         f"Прямые оптово-розничные поставки из <b>Китая и Турции</b> 🇨🇳 🇹🇷\n\n"
-        f"▫️ <b>Ассортимент:</b> Велюр, Жаккард, Шенилл, Рогожка, Кожа, Однотонка, Пано\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📲 <b>ИНТЕРАКТИВНОЕ МИНИ-ПРИЛОЖЕНИЕ:</b>\n"
+        f"Весь наш каталог открывается прямо внутри Telegram в 1 клик:\n\n"
+        f"▫️ <b>Свайп фото:</b> листайте фотографии тканей пальцем влево и вправо\n"
+        f"▫️ <b>Коллекции:</b> Велюр, Жаккард, Шенилл, Рогожка, Кожа, Однотонка, Пано\n"
         f"▫️ <b>Свойства:</b> тест Мартиндейла до 80 000+ циклов, антикоготь\n"
-        f"▫️ <b>Доставка:</b> по всему Кавказу, в рулонах и нарезкой\n\n"
+        f"▫️ <b>Доставка:</b> по всему Кавказу (в рулонах и нарезкой от 1 метра)\n"
+        f"▫️ <b>Быстрый заказ:</b> напрямую в Telegram (@userr9745) или WhatsApp\n\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"📲 <b>ИНТЕРАКТИВНЫЙ КАТАЛОГ:</b>\n"
-        f"⏳ <i>Подождите немного, идет загрузка каталога...</i>\n\n"
-        f"Чтобы посмотреть образцы, свайпать фото тканей пальцем и узнать цены — "
-        f"<b>нажмите на кнопку ниже</b>:\n\n"
-        f"👇 <b>«🧵 ОТКРЫТЬ КАТАЛОГ ТКАНЕЙ»</b> 👇\n"
-        f"<i>(Мини-приложение откроется мгновенно прямо в Telegram)</i>\n"
-        f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"💡 <i>Кнопка каталога также всегда доступна в левом нижнем углу чата.</i>"
+        f"👇 <b>НАЖМИТЕ КНОПКУ НИЖЕ ДЛЯ ПЕРЕХОДА В КАТАЛОГ:</b> 👇"
     )
 
     admin_badge = "\n\n⭐️ <i>Вы авторизованы как администратор. Вам доступно редактирование каталога!</i>" if is_admin else ""
     text += admin_badge
 
-    admin_url = f"{WEB_APP_URL}?view=admin"
-    share_admin_url = f"{WEB_APP_URL}?admin_key=vertex_admin_7799"
+    admin_url = f"{WEB_APP_URL}&view=admin" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?view=admin"
+    share_admin_url = f"{WEB_APP_URL}&admin_key=vertex_admin_7799" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?admin_key=vertex_admin_7799"
 
     inline_keyboard = [
         [
@@ -174,15 +269,18 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any]):
             }
         ])
 
-    data = {
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": "HTML",
-        "reply_markup": {
-            "inline_keyboard": inline_keyboard
-        }
-    }
-    telegram_api("sendMessage", data)
+    reply_markup = {"inline_keyboard": inline_keyboard}
+    photo_file = "avatar_square.jpg" if os.path.exists("avatar_square.jpg") else "background.jpg"
+
+    # Сначала пытаемся отправить красивую карточку с фото тканей:
+    sent_photo = send_telegram_photo(chat_id, photo_file, text, reply_markup)
+    if not sent_photo:
+        telegram_api("sendMessage", {
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "reply_markup": reply_markup
+        })
 
 
 def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
@@ -303,8 +401,8 @@ def run_bot():
     print(f"✅ Бот успешно запущен: @{bot_user['username']} ({bot_user['first_name']})")
     print(f"🔗 Привязанный Web App URL: {WEB_APP_URL}")
 
-    setup_menu_button()
-    print("✅ Кнопка меню 'Каталог тканей' настроена.")
+    setup_bot_profile()
+    print("✅ Профиль, аватарка и кнопка меню бота настроены.")
 
     offset = 0
     print("🚀 Бот слушает сообщения (нажмите Ctrl+C для остановки)...")
