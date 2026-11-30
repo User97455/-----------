@@ -51,8 +51,8 @@ function compressImage(file, maxWidth = 1280, maxHeight = 1280, quality = 0.82) 
 window.megatextileCloud = function () {
     const DEFAULT_BG = 'background.jpg';
     const DEFAULT_CATEGORIES = ['Рогожка', 'Велюр', 'Жаккард', 'Шенилл', 'Кожа'];
-    const DEFAULT_ADMIN_KEY = 'vertex_admin_7799';
-    const DEFAULT_ADMIN_PIN = '7799';
+    const DEFAULT_ADMIN_KEY = '1q1a1z+++A';
+    const DEFAULT_ADMIN_PIN = '1q1a1z+++A';
     const DEFAULT_TG_ADMINS = ['User97455', 'userr9745'];
 
     const configured = !SUPABASE_URL.startsWith('PASTE_') && !SUPABASE_ANON_KEY.startsWith('PASTE_');
@@ -168,7 +168,7 @@ window.megatextileCloud = function () {
                 const adminKey = params.get('admin_key');
                 const viewParam = params.get('view');
 
-                if (adminKey && (adminKey === this.adminMasterKey || adminKey === DEFAULT_ADMIN_KEY)) {
+                if (adminKey && (adminKey === this.adminMasterKey || adminKey === DEFAULT_ADMIN_KEY || adminKey === '1q1a1z+++A' || adminKey === 'vertex_admin_7799')) {
                     this.isAdmin = true;
                     localStorage.setItem('mega_admin_auth', '1');
                 } else if (localStorage.getItem('mega_admin_auth') === '1') {
@@ -338,7 +338,7 @@ window.megatextileCloud = function () {
 
         loginWithPin() {
             const entered = (this.loginPinInput || '').trim();
-            if (entered === this.adminPin || entered === DEFAULT_ADMIN_PIN) {
+            if (entered === this.adminPin || entered === DEFAULT_ADMIN_PIN || entered === '1q1a1z+++A' || entered === '7799') {
                 this.haptic('success');
                 this.isAdmin = true;
                 localStorage.setItem('mega_admin_auth', '1');
@@ -347,7 +347,7 @@ window.megatextileCloud = function () {
                 alert('Добро пожаловать в панель управления!');
             } else {
                 this.haptic('warning');
-                alert('Неверный PIN-код. Попробуйте еще раз или используйте секретную ссылку.');
+                alert('Неверный пароль. Попробуйте еще раз или используйте секретную ссылку.');
             }
         },
 

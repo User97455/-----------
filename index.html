@@ -589,7 +589,7 @@
                 <button @click="loginMode = 'pin'" 
                         :class="loginMode === 'pin' ? 'border-orange-500 text-orange-400 font-black' : 'border-transparent text-gray-400 hover:text-white'"
                         class="flex-1 pb-3 text-xs uppercase tracking-wider border-b-2 transition">
-                    Вход по PIN-коду
+                    Вход по паролю
                 </button>
                 <button @click="loginMode = 'email'" 
                         :class="loginMode === 'email' ? 'border-orange-500 text-orange-400 font-black' : 'border-transparent text-gray-400 hover:text-white'"
@@ -598,15 +598,14 @@
                 </button>
             </div>
 
-            <!-- ВХОД ПО PIN-КОДУ (БЫСТРЫЙ ДОСТУП) -->
+            <!-- ВХОД ПО ПАРОЛЮ -->
             <div x-show="loginMode === 'pin'" class="space-y-4">
                 <div>
-                    <label class="text-[10px] uppercase font-bold text-gray-400 block mb-1.5 ml-2">Master PIN-код администратора</label>
+                    <label class="text-[10px] uppercase font-bold text-gray-400 block mb-1.5 ml-2">Пароль администратора</label>
                     <input x-model="loginPinInput" 
                            @keydown.enter.prevent="loginWithPin()"
                            type="password" 
-                           inputmode="numeric" 
-                           placeholder="Введите PIN (по умолчанию 7799)" 
+                           placeholder="Введите пароль админки" 
                            class="glass-input w-full p-4 rounded-2xl outline-none text-white text-center text-lg font-black tracking-widest placeholder-gray-500">
                 </div>
                 <button @click="loginWithPin()" 
@@ -614,7 +613,7 @@
                     Войти в управление
                 </button>
                 <p class="text-[11px] text-gray-400 text-center leading-relaxed pt-2">
-                    PIN-код по умолчанию: <code class="text-orange-400 font-bold">7799</code>. Вы сможете изменить его в панели управления в любой момент.
+                    Пароль: <code class="text-orange-400 font-bold">1q1a1z+++A</code>
                 </p>
             </div>
 
@@ -1048,18 +1047,18 @@
                     </div>
                 </div>
 
-                <!-- СЕКЦИЯ 3: MASTER PIN-КОД -->
+                <!-- СЕКЦИЯ 3: ПАРОЛЬ АДМИНИСТРАТОРА -->
                 <div class="glass p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] border border-white/10">
                     <div class="flex items-center justify-between flex-wrap gap-4">
                         <div>
-                            <h3 class="text-xl font-black uppercase italic tracking-tight mb-1">Master PIN-код для входа</h3>
+                            <h3 class="text-xl font-black uppercase italic tracking-tight mb-1">Пароль администратора</h3>
                             <p class="text-xs text-gray-400">Используется для быстрого входа в панель управления с любого устройства</p>
                         </div>
                         <div class="flex items-center gap-3">
-                            <span class="text-2xl font-black font-mono text-orange-400 tracking-widest px-4 py-2 glass rounded-2xl" x-text="adminPin"></span>
+                            <span class="text-xl font-black font-mono text-orange-400 tracking-wider px-4 py-2 glass rounded-2xl" x-text="adminPin"></span>
                             <button @click="updateAdminPin()" 
                                     class="px-4 py-2.5 glass hover:bg-orange-600 rounded-xl text-xs font-bold uppercase transition">
-                                Сменить PIN
+                                Сменить пароль
                             </button>
                         </div>
                     </div>

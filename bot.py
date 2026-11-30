@@ -244,7 +244,7 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
     text += admin_badge
 
     admin_url = f"{WEB_APP_URL}&view=admin" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?view=admin"
-    share_admin_url = f"{WEB_APP_URL}&admin_key=vertex_admin_7799" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?admin_key=vertex_admin_7799"
+    share_admin_url = f"{WEB_APP_URL}&admin_key=1q1a1z+++A" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?admin_key=1q1a1z+++A"
 
     inline_keyboard = [
         [
@@ -326,7 +326,7 @@ def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
 
     # Показ списка и панели
     current_list = "\n".join([f"• @{a}" for a in get_telegram_admins()])
-    admin_link = f"{WEB_APP_URL}?admin_key=vertex_admin_7799"
+    admin_link = f"{WEB_APP_URL}?admin_key=1q1a1z+++A"
     text = (
         f"👑 <b>Панель управления администраторов</b>\n\n"
         f"<b>Текущие администраторы:</b>\n{current_list}\n\n"
