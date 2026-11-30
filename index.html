@@ -11,7 +11,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=2.2"></script>
+    <script src="app.js?v=2.3"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
     <style>
@@ -403,14 +403,8 @@
                         </div>
                         <p class="px-1 text-xs sm:text-sm text-gray-400 line-clamp-3 leading-relaxed flex-grow mb-5" x-text="p.desc"></p>
                         
-                        <!-- КНОПКИ ДЕЙСТВИЙ (БЫСТРЫЙ ПРОСМОТР, TELEGRAM И WHATSAPP) -->
+                        <!-- КНОПКИ ДЕЙСТВИЙ (TELEGRAM И WHATSAPP) -->
                         <div class="mt-auto space-y-2">
-                            <button @click="openQuickView(p, p.activeImgIdx || 0)" 
-                                    class="w-full py-2.5 sm:py-3 glass hover:bg-white/10 rounded-xl sm:rounded-2xl font-bold uppercase text-[10px] tracking-widest text-gray-200 transition flex items-center justify-center gap-2 active:scale-98">
-                                <svg class="w-3.5 h-3.5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                <span>Смотреть фото и описание</span>
-                            </button>
-
                             <!-- Кнопка быстрого заказа через Telegram (@userr9745) -->
                             <a href="https://t.me/userr9745" 
                                target="_blank"
