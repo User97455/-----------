@@ -115,14 +115,14 @@ def setup_bot_profile():
         "short_description": "Салон мебельных тканей VERTEX. Интерактивный каталог с доставкой по всему Кавказу."
     })
 
-    # Установка фотографии тканей на аватарку
-    avatar_file = "avatar_square.jpg" if os.path.exists("avatar_square.jpg") else "background.jpg"
+    # Установка фотографии с фона приложения на аватарку
+    avatar_file = "bg_avatar_square.jpg" if os.path.exists("bg_avatar_square.jpg") else "background.jpg"
     if os.path.exists(avatar_file):
         set_bot_avatar(avatar_file)
 
 
-def send_telegram_photo(chat_id: int, photo_path: str, caption: str, reply_markup: Optional[Dict[str, Any]] = None) -> bool:
-    """Отправляет фотографию с подписью и кнопками."""
+def send_telegram_photo(chat_id: int, photo_path: str, caption: str, reply_markup: Optional[Dict[str, Any]] = None, reply_to_message_id: Optional[int] = None) -> bool:
+    """Отправляет фотографию с подписью и кнопками (поддерживает ответ на сообщение)."""
     if not os.path.exists(photo_path):
         return False
     url = f"{API_BASE}/sendPhoto"
@@ -136,6 +136,11 @@ def send_telegram_photo(chat_id: int, photo_path: str, caption: str, reply_marku
         body.append(f"--{boundary}".encode())
         body.append(b'Content-Disposition: form-data; name="chat_id"\r\n')
         body.append(str(chat_id).encode())
+
+        if reply_to_message_id:
+            body.append(f"--{boundary}".encode())
+            body.append(b'Content-Disposition: form-data; name="reply_to_message_id"\r\n')
+            body.append(str(reply_to_message_id).encode())
 
         body.append(f"--{boundary}".encode())
         body.append(b'Content-Disposition: form-data; name="caption"\r\n')
@@ -151,7 +156,7 @@ def send_telegram_photo(chat_id: int, photo_path: str, caption: str, reply_marku
             body.append(json.dumps(reply_markup).encode("utf-8"))
 
         body.append(f"--{boundary}".encode())
-        body.append(b'Content-Disposition: form-data; name="photo"; filename="fabric.jpg"\r\nContent-Type: image/jpeg\r\n')
+        body.append(b'Content-Disposition: form-data; name="photo"; filename="background.jpg"\r\nContent-Type: image/jpeg\r\n')
         body.append(photo_bytes)
         body.append(f"--{boundary}--\r\n".encode())
 
@@ -203,15 +208,15 @@ def save_telegram_admin(username: str) -> bool:
         return False
 
 
-def send_welcome_message(chat_id: int, user_info: Dict[str, Any]):
-    """Отправляет красивое приветственное сообщение со встроенным Mini App."""
+def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_message_id: Optional[int] = None):
+    """Отправляет красивое приветственное сообщение-ответ со встроенным Mini App и фото с фона приложения."""
     first_name = user_info.get("first_name", "друг")
     username = (user_info.get("username") or "").lower()
     admins = [a.lower() for a in get_telegram_admins()]
     is_admin = username in admins or "user97455" in admins or "userr9745" in admins
 
     text = (
-        f"Здравствуйте, <b>{first_name}</b>! ✨\n\n"
+        f"Здравствуйте, <b>{first_name}</b>! ✨ Рады приветствовать вас!\n\n"
         f"Добро пожаловать в салон мебельных тканей <b>VERTEX (Megatextile)</b>.\n"
         f"Прямые оптово-розничные поставки из <b>Китая и Турции</b> 🇨🇳 🇹🇷\n\n"
         f"━━━━━━━━━━━━━━━━━━━━━\n"
@@ -270,17 +275,20 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any]):
         ])
 
     reply_markup = {"inline_keyboard": inline_keyboard}
-    photo_file = "avatar_square.jpg" if os.path.exists("avatar_square.jpg") else "background.jpg"
+    photo_file = "background.jpg"
 
-    # Сначала пытаемся отправить красивую карточку с фото тканей:
-    sent_photo = send_telegram_photo(chat_id, photo_file, text, reply_markup)
+    # Отправляем фото с фона приложения с подписью как ответ:
+    sent_photo = send_telegram_photo(chat_id, photo_file, text, reply_markup, reply_to_message_id)
     if not sent_photo:
-        telegram_api("sendMessage", {
+        payload = {
             "chat_id": chat_id,
             "text": text,
             "parse_mode": "HTML",
             "reply_markup": reply_markup
-        })
+        }
+        if reply_to_message_id:
+            payload["reply_to_message_id"] = reply_to_message_id
+        telegram_api("sendMessage", payload)
 
 
 def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
@@ -431,8 +439,9 @@ def run_bot():
                     continue
 
                 # Команды
+                msg_id = message.get("message_id")
                 if text.startswith("/start"):
-                    send_welcome_message(chat_id, user_info)
+                    send_welcome_message(chat_id, user_info, msg_id)
                 elif text.startswith("/catalog") or "каталог" in text.lower():
                     telegram_api("sendChatAction", {"chat_id": chat_id, "action": "typing"})
                     telegram_api("sendMessage", {
@@ -458,7 +467,7 @@ def run_bot():
                     handle_admin_command(chat_id, user_info, arg)
                 elif text:
                     # На любой текст отправляем приветствие с каталогом
-                    send_welcome_message(chat_id, user_info)
+                    send_welcome_message(chat_id, user_info, msg_id)
 
         except KeyboardInterrupt:
             print("\nБот остановлен пользователем.")
