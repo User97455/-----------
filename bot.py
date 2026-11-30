@@ -32,6 +32,8 @@ SUPABASE_ANON_KEY = "sb_publishable_2ZEud2o7XD3xuvrWqX7Zpg_bMyPIqDr"
 # Контакты менеджера:
 MANAGER_PHONE = "+7 (928) 882-30-54"
 MANAGER_WHATSAPP = "https://wa.me/79288823054"
+MANAGER_TELEGRAM = "https://t.me/userr9745"
+MANAGER_TG_USERNAME = "@userr9745"
 
 API_BASE = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
@@ -79,7 +81,7 @@ def get_telegram_admins() -> List[str]:
                 return json.loads(raw_val)
     except Exception as e:
         print(f"Error fetching tg admins: {e}")
-    return ["User97455"]
+    return ["User97455", "userr9745"]
 
 
 def save_telegram_admin(username: str) -> bool:
@@ -144,6 +146,12 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any]):
         ],
         [
             {
+                "text": "💬 Заказать в Telegram (@userr9745)",
+                "url": MANAGER_TELEGRAM
+            }
+        ],
+        [
+            {
                 "text": "💬 Заказать в WhatsApp",
                 "url": MANAGER_WHATSAPP
             },
@@ -182,7 +190,7 @@ def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
     username = (user_info.get("username") or "").lower()
     admins = [a.lower() for a in get_telegram_admins()]
 
-    if username not in admins and "user97455" not in admins:
+    if username not in admins and "user97455" not in admins and "userr9745" not in admins:
         telegram_api("sendMessage", {
             "chat_id": chat_id,
             "text": "⚠️ У вас нет прав администратора. Попросите действующего владельца выдать вам доступ через команду <code>/add_admin @ваш_username</code>.",
@@ -260,8 +268,10 @@ def handle_web_app_data(chat_id: int, user_info: Dict[str, Any], web_app_data: D
         f"🎉 <b>Спасибо за заказ!</b>\n\n"
         f"Вы выбрали: <b>{fabric_name}</b> ({category})\n"
         f"Цена: <b>{price} ₽ / м.</b>\n\n"
-        f"Менеджер свяжется с вами в ближайшее время для подтверждения метража и адреса доставки.\n"
-        f"Вы также можете написать напрямую в WhatsApp: <a href='{MANAGER_WHATSAPP}'>{MANAGER_PHONE}</a>"
+        f"Менеджер свяжется с вами в ближайшее время для подтверждения метража и адреса доставки.\n\n"
+        f"Вы также можете написать напрямую менеджеру:\n"
+        f"• Telegram: @userr9745 (<a href='{MANAGER_TELEGRAM}'>написать</a>)\n"
+        f"• WhatsApp: <a href='{MANAGER_WHATSAPP}'>{MANAGER_PHONE}</a>"
     )
     telegram_api("sendMessage", {
         "chat_id": chat_id,

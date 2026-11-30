@@ -408,14 +408,14 @@
                                 <span>Смотреть фото и описание</span>
                             </button>
 
-                            <!-- Если открыто в Telegram: кнопка быстрого заказа через Telegram -->
-                            <template x-if="isTelegram">
-                                <button @click="orderInTelegram(p)" 
-                                        class="flex items-center justify-center gap-2.5 w-full py-3 sm:py-3.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl sm:rounded-2xl font-black uppercase text-[10px] sm:text-[11px] tracking-[0.2em] transition duration-300 shadow-lg active:scale-98">
-                                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.121l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.832.942z"/></svg>
-                                    <span>Заказать в Telegram</span>
-                                </button>
-                            </template>
+                            <!-- Кнопка быстрого заказа через Telegram (@userr9745) -->
+                            <a :href="'https://t.me/userr9745'" 
+                               target="_blank"
+                               @click.prevent="orderInTelegram(p)" 
+                               class="flex items-center justify-center gap-2.5 w-full py-3 sm:py-3.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl sm:rounded-2xl font-black uppercase text-[10px] sm:text-[11px] tracking-[0.2em] transition duration-300 shadow-lg active:scale-98">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.121l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.832.942z"/></svg>
+                                <span>Заказать в Telegram</span>
+                            </a>
 
                             <!-- Кнопка заказа в WhatsApp -->
                             <a :href="'https://wa.me/79288823054?text=' + encodeURIComponent('Здравствуйте! Меня интересует мебельная ткань: ' + p.name + ' (' + p.category + '), цена: ' + p.price + ' руб./м.')" 
@@ -539,14 +539,14 @@
                         </button>
                     </div>
 
-                    <!-- ЗАКАЗ В TELEGRAM (ЕСЛИ В TELEGRAM) -->
-                    <template x-if="isTelegram">
-                        <button @click="orderInTelegram(modalProduct)" 
-                                class="flex items-center justify-center gap-3 w-full py-3.5 bg-sky-500 hover:bg-sky-600 text-white rounded-2xl font-black uppercase text-xs tracking-[0.2em] transition duration-300 shadow-xl active:scale-98">
-                            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.121l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.832.942z"/></svg>
-                            <span>Заказать в Telegram</span>
-                        </button>
-                    </template>
+                    <!-- КНОПКА ЗАКАЗА В TELEGRAM (@userr9745) -->
+                    <a :href="'https://t.me/userr9745'" 
+                       target="_blank"
+                       @click.prevent="orderInTelegram(modalProduct)" 
+                       class="flex items-center justify-center gap-3 w-full py-3.5 bg-sky-500 hover:bg-sky-600 text-white rounded-2xl font-black uppercase text-xs tracking-[0.2em] transition duration-300 shadow-xl active:scale-98">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.121l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.832.942z"/></svg>
+                        <span>Заказать в Telegram</span>
+                    </a>
 
                     <!-- КНОПКА ЗАКАЗА В WHATSAPP -->
                     <a :href="'https://wa.me/79288823054?text=' + encodeURIComponent('Здравствуйте! Меня интересует мебельная ткань: ' + modalProduct?.name + ' (' + modalProduct?.category + '), цена: ' + modalProduct?.price + ' руб./м.')" 

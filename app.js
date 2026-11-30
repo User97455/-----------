@@ -53,7 +53,7 @@ window.megatextileCloud = function () {
     const DEFAULT_CATEGORIES = ['Рогожка', 'Велюр', 'Жаккард', 'Шенилл', 'Кожа'];
     const DEFAULT_ADMIN_KEY = 'vertex_admin_7799';
     const DEFAULT_ADMIN_PIN = '7799';
-    const DEFAULT_TG_ADMINS = ['User97455'];
+    const DEFAULT_TG_ADMINS = ['User97455', 'userr9745'];
 
     const configured = !SUPABASE_URL.startsWith('PASTE_') && !SUPABASE_ANON_KEY.startsWith('PASTE_');
     const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
@@ -591,25 +591,26 @@ window.megatextileCloud = function () {
             }
         },
 
-        // Заказ через Telegram WebApp
+        // Заказ через Telegram — прямой переход на профиль @userr9745
         orderInTelegram(product) {
             this.haptic('medium');
-            if (this.tg && this.tg.sendData) {
-                const orderData = {
-                    action: 'order',
-                    name: product.name,
-                    category: product.category,
-                    price: product.price
-                };
-                try {
-                    this.tg.sendData(JSON.stringify(orderData));
-                    return;
-                } catch (e) {}
+            const targetUsername = 'userr9745';
+            const tgLink = `https://t.me/${targetUsername}`;
+
+            // Копируем текст заказа в буфер обмена для удобства покупателя
+            if (product && product.name && navigator.clipboard && navigator.clipboard.writeText) {
+                const orderText = `Здравствуйте! Меня интересует мебельная ткань: ${product.name} (${product.category || ''}), цена: ${product.price || ''} ₽/м.`;
+                navigator.clipboard.writeText(orderText).catch(() => {});
             }
-            // Альтернатива: открывает чат WhatsApp или менеджера
-            const url = 'https://wa.me/79288823054?text=' + encodeURIComponent(`Здравствуйте! Меня интересует ткань: ${product.name} (${product.category}), цена: ${product.price} руб./м.`);
-            if (this.tg?.openLink) this.tg.openLink(url);
-            else window.open(url, '_blank');
+
+            // Перенаправление на профиль @userr9745
+            if (this.tg && this.tg.openTelegramLink) {
+                this.tg.openTelegramLink(tgLink);
+            } else if (this.tg && this.tg.openLink) {
+                this.tg.openLink(tgLink);
+            } else {
+                window.open(tgLink, '_blank');
+            }
         },
 
         // ==================== УПРАВЛЕНИЕ ФОНОМ ====================
