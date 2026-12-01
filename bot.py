@@ -14,6 +14,7 @@ import sys
 import os
 import json
 import time
+import html
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -38,25 +39,31 @@ MANAGER_TG_USERNAME = "@userr9745"
 API_BASE = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
 
-def telegram_api(method: str, data: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-    """Выполняет запрос к Telegram Bot API."""
+def telegram_api(method: str, data: Optional[Dict[str, Any]] = None, retries: int = 3) -> Optional[Dict[str, Any]]:
+    """Выполняет запрос к Telegram Bot API с повторами при сетевых сбоях."""
     url = f"{API_BASE}/{method}"
     headers = {
         "Content-Type": "application/json",
-        "User-Agent": "Mozilla/5.0 (VertexBot/2.0)"
+        "User-Agent": "Mozilla/5.0 (VertexBot/2.0)",
+        "Connection": "close"
     }
     payload = json.dumps(data or {}).encode("utf-8")
-    req = urllib.request.Request(url, data=payload, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=35) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8")
-        print(f"[API Error] {method}: {e.code} - {err_body}", file=sys.stderr)
-        return None
-    except Exception as e:
-        print(f"[Network Error] {method}: {e}", file=sys.stderr)
-        return None
+    max_attempts = 1 if method == "getUpdates" else max(1, retries)
+
+    for attempt in range(max_attempts):
+        req = urllib.request.Request(url, data=payload, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=35) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8")
+            print(f"[API Error] {method}: {e.code} - {err_body}", file=sys.stderr)
+            return None
+        except Exception as e:
+            print(f"[Network Error] {method} (attempt {attempt + 1}/{max_attempts}): {e}", file=sys.stderr)
+            if attempt + 1 < max_attempts:
+                time.sleep(1)
+    return None
 
 
 def setup_menu_button():
@@ -218,8 +225,8 @@ def save_telegram_admin(username: str) -> bool:
 
 
 def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_message_id: Optional[int] = None):
-    """Отправляет красивое приветственное сообщение-ответ со встроенным Mini App и фото с фона приложения."""
-    first_name = user_info.get("first_name", "друг")
+    """Отправляет красивое приветственное сообщение-ответ со встроенным Mini App."""
+    first_name = html.escape(user_info.get("first_name") or "друг")
     username = (user_info.get("username") or "").lower()
     admins = [a.lower() for a in get_telegram_admins()]
     is_admin = username in admins or "user97455" in admins or "userr9745" in admins
@@ -290,7 +297,12 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
     }
     if reply_to_message_id:
         payload["reply_to_message_id"] = reply_to_message_id
-    telegram_api("sendMessage", payload)
+    res = telegram_api("sendMessage", payload)
+    if (not res or not res.get("ok")) and "reply_to_message_id" in payload:
+        payload.pop("reply_to_message_id", None)
+        res = telegram_api("sendMessage", payload)
+    if res and res.get("ok"):
+        print(f"📩 Отправлено приветствие в чат {chat_id} (@{user_info.get('username') or 'без_ника'})", flush=True)
 
 
 def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
