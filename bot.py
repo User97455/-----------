@@ -227,12 +227,29 @@ def save_telegram_admin(username: str) -> bool:
         return False
 
 
+def get_catalog_reply_keyboard() -> Dict[str, Any]:
+    """Возвращает постоянную нижнюю клавиатуру с одной большой кнопкой каталога посередине."""
+    return {
+        "keyboard": [
+            [
+                {
+                    "text": "🧵 КАТАЛОГ ТКАНЕЙ",
+                    "web_app": {"url": WEB_APP_URL}
+                }
+            ]
+        ],
+        "resize_keyboard": True,
+        "is_persistent": True,
+        "input_field_placeholder": "Нажмите кнопку «🧵 КАТАЛОГ ТКАНЕЙ» 👇"
+    }
+
+
 def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_message_id: Optional[int] = None):
-    """Отправляет красивое приветственное сообщение-ответ со встроенным Mini App."""
+    """Отправляет приветственное сообщение и устанавливает одну большую кнопку каталога внизу."""
     first_name = html.escape(user_info.get("first_name") or "друг")
     username = (user_info.get("username") or "").lower()
     admins = [a.lower() for a in get_telegram_admins()]
-    is_admin = username in admins or "user97455" in admins or "userr9745" in admins
+    is_admin = bool(username and username in admins)
 
     text = (
         f"Здравствуйте, <b>{first_name}</b>! ✨ Рады приветствовать вас!\n\n"
@@ -245,9 +262,7 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
         f"▫️ <b>Коллекции:</b> Велюр, Жаккард, Шенилл, Рогожка, Кожа, Однотонка, Пано\n"
         f"▫️ <b>Доставка:</b> по всему Кавказу (в рулонах и нарезкой от 1 метра)\n"
         f"▫️ <b>Быстрый заказ:</b> напрямую в Telegram (@userr9745) или WhatsApp\n"
-        f"▫️ <b>Телефон:</b> {MANAGER_PHONE}\n\n"
-        f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"👇 <b>НАЖМИТЕ КНОПКУ НИЖЕ ИЛИ КНОПКУ «🧵 КАТАЛОГ ТКАНЕЙ» СЛЕВА ВНИЗУ:</b> ↙️"
+        f"▫️ <b>Телефон:</b> {MANAGER_PHONE}"
     )
 
     admin_badge = "\n\n⭐️ <i>Вы авторизованы как администратор. Вам доступно редактирование каталога!</i>" if is_admin else ""
@@ -257,12 +272,6 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
     share_admin_url = f"{WEB_APP_URL}&admin_key=1q1a1z+++A" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?admin_key=1q1a1z+++A"
 
     inline_keyboard = [
-        [
-            {
-                "text": "🧵 ОТКРЫТЬ КАТАЛОГ ТКАНЕЙ ➔",
-                "web_app": {"url": WEB_APP_URL}
-            }
-        ],
         [
             {
                 "text": "💬 Заказать в Telegram (@userr9745)",
@@ -291,7 +300,7 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
 
     reply_markup = {"inline_keyboard": inline_keyboard}
 
-    # Отправляем текстовое приветственное сообщение с кнопками (без фото)
+    # 1. Отправляем приветствие с кнопками связи (Telegram / WhatsApp)
     payload = {
         "chat_id": chat_id,
         "text": text,
@@ -304,8 +313,17 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
     if (not res or not res.get("ok")) and "reply_to_message_id" in payload:
         payload.pop("reply_to_message_id", None)
         res = telegram_api("sendMessage", payload)
-    if res and res.get("ok"):
-        print(f"📩 Отправлено приветствие в чат {chat_id} (@{user_info.get('username') or 'без_ника'})", flush=True)
+
+    # 2. Устанавливаем большую кнопку «🧵 КАТАЛОГ ТКАНЕЙ» посередине вместо клавиатуры ввода текста
+    kb_res = telegram_api("sendMessage", {
+        "chat_id": chat_id,
+        "text": "👇 <b>Нажмите большую кнопку «🧵 КАТАЛОГ ТКАНЕЙ» ниже, чтобы открыть каталог:</b>",
+        "parse_mode": "HTML",
+        "reply_markup": get_catalog_reply_keyboard()
+    })
+
+    if (res and res.get("ok")) or (kb_res and kb_res.get("ok")):
+        print(f"📩 Отправлено приветствие и нижняя кнопка каталога в чат {chat_id} (@{user_info.get('username') or 'без_ника'})", flush=True)
 
 
 def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
@@ -473,15 +491,10 @@ def run_bot():
                         "text": (
                             "⏳ <b>Подождите немного, идет загрузка каталога...</b>\n\n"
                             "📲 <b>Интерактивный каталог тканей VERTEX</b>\n\n"
-                            "Нажмите на кнопку ниже, чтобы открыть мини-приложение, смотреть образцы и свайпать фотографии тканей 👇"
+                            "Нажмите на большую кнопку «🧵 КАТАЛОГ ТКАНЕЙ» ниже, чтобы открыть мини-приложение 👇"
                         ),
                         "parse_mode": "HTML",
-                        "reply_markup": {
-                            "inline_keyboard": [[{
-                                "text": "🧵 ОТКРЫТЬ КАТАЛОГ ТКАНЕЙ ➔",
-                                "web_app": {"url": WEB_APP_URL}
-                            }]]
-                        }
+                        "reply_markup": get_catalog_reply_keyboard()
                     })
                 elif text.startswith("/admin") or text.startswith("/admins"):
                     handle_admin_command(chat_id, user_info, "")
