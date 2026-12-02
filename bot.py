@@ -24,7 +24,7 @@ from typing import Dict, Any, List, Optional
 BOT_TOKEN = os.getenv("BOT_TOKEN", "9161284109:AAE8SUu044PLoFJLGirCWhTqAzlptuAlvk0")
 
 # URL вашего опубликованного сайта (GitHub Pages):
-WEB_APP_URL = os.getenv("WEB_APP_URL", "https://user97455.github.io/-----------/?v=2.4")
+WEB_APP_URL = os.getenv("WEB_APP_URL", "https://user97455.github.io/-----------/?v=2.5")
 
 # URL базы данных Supabase и Anon Key:
 SUPABASE_URL = "https://kprtyjclotfyeldopfyc.supabase.co"

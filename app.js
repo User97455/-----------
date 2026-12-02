@@ -9,7 +9,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_2ZEud2o7XD3xuvrWqX7Zpg_bMyPIqDr';
  * Автоматическое сжатие изображений на стороне браузера (Canvas).
  * Предотвращает переполнение базы и обеспечивает мгновенную загрузку на смартфонах и в Telegram.
  */
-function compressImage(file, maxWidth = 1280, maxHeight = 1280, quality = 0.82) {
+function compressImage(file, maxWidth = 900, maxHeight = 900, quality = 0.78) {
     return new Promise((resolve) => {
         if (!file || !file.type || !file.type.startsWith('image/')) {
             const reader = new FileReader();
@@ -58,6 +58,11 @@ window.megatextileCloud = function () {
     const configured = !SUPABASE_URL.startsWith('PASTE_') && !SUPABASE_ANON_KEY.startsWith('PASTE_');
     const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
+    // Хранятся вне реактивного состояния Alpine, чтобы Proxy WebKit не падал на замороженных SDK-свойствах
+    let tgWebApp = null;
+    const originalImagesById = new Map();
+    const unproxy = (val) => (window.Alpine && typeof window.Alpine.raw === 'function' ? window.Alpine.raw(val) : val);
+
     return {
         view: 'catalog',
         adminTab: 'products', // 'products' | 'categories' | 'background' | 'admins'
@@ -71,7 +76,6 @@ window.megatextileCloud = function () {
 
         // Telegram WebApp интеграция
         isTelegram: false,
-        tg: null,
         telegramUser: null,
 
         categories: [],
@@ -123,28 +127,32 @@ window.megatextileCloud = function () {
         // ==================== ИНТЕГРАЦИЯ TELEGRAM WEBAPP ====================
         initTelegram() {
             if (window.Telegram && window.Telegram.WebApp) {
-                this.tg = window.Telegram.WebApp;
+                tgWebApp = window.Telegram.WebApp;
                 this.isTelegram = true;
                 try {
-                    this.tg.ready();
-                    this.tg.expand();
-                    this.tg.setHeaderColor('#070708');
-                    this.tg.setBackgroundColor('#070708');
-                    this.tg.enableClosingConfirmation();
+                    tgWebApp.ready();
+                    tgWebApp.expand();
+                    tgWebApp.setHeaderColor('#070708');
+                    tgWebApp.setBackgroundColor('#070708');
+                    tgWebApp.enableClosingConfirmation();
 
-                    if (this.tg.initDataUnsafe && this.tg.initDataUnsafe.user) {
-                        this.telegramUser = this.tg.initDataUnsafe.user;
-                        console.log('Telegram User detected:', this.telegramUser);
+                    const rawUser = tgWebApp.initDataUnsafe && tgWebApp.initDataUnsafe.user;
+                    if (rawUser) {
+                        this.telegramUser = {
+                            id: Number(rawUser.id || 0),
+                            first_name: String(rawUser.first_name || ''),
+                            username: String(rawUser.username || '')
+                        };
                     }
 
                     // Настройка нативной кнопки "Назад" в Telegram
-                    if (this.tg.BackButton) {
-                        this.tg.BackButton.onClick(() => {
+                    if (tgWebApp.BackButton) {
+                        tgWebApp.BackButton.onClick(() => {
                             if (this.modalProduct) {
                                 this.closeQuickView();
                             } else if (this.view === 'admin') {
                                 this.view = 'catalog';
-                                this.tg.BackButton.hide();
+                                try { tgWebApp.BackButton.hide(); } catch (e) {}
                             }
                         });
                     }
@@ -155,12 +163,12 @@ window.megatextileCloud = function () {
         },
 
         haptic(type = 'light') {
-            if (!this.tg || !this.tg.HapticFeedback) return;
+            if (!tgWebApp || !tgWebApp.HapticFeedback) return;
             try {
-                if (type === 'selection') this.tg.HapticFeedback.selectionChanged();
-                else if (type === 'success') this.tg.HapticFeedback.notificationOccurred('success');
-                else if (type === 'warning') this.tg.HapticFeedback.notificationOccurred('warning');
-                else this.tg.HapticFeedback.impactOccurred(type);
+                if (type === 'selection') tgWebApp.HapticFeedback.selectionChanged();
+                else if (type === 'success') tgWebApp.HapticFeedback.notificationOccurred('success');
+                else if (type === 'warning') tgWebApp.HapticFeedback.notificationOccurred('warning');
+                else tgWebApp.HapticFeedback.impactOccurred(type);
             } catch (e) {}
         },
 
@@ -191,10 +199,33 @@ window.megatextileCloud = function () {
             this.isLoading = true;
             this.isBackgroundLoading = false;
             try {
-                // 1. Быстрая загрузка категорий и настроек (< 1 КБ)
-                const [categoriesResult, settingsResult] = await Promise.all([
+                const BATCH_SIZE = 3;
+                const mapProductRow = (item) => {
+                    const imgs = Array.isArray(item.images) && item.images.length > 0
+                        ? Array.from(item.images, String)
+                        : ['https://images.unsplash.com/photo-1544441893-675973e31985?w=800'];
+                    originalImagesById.set(item.id, JSON.stringify(imgs));
+                    return {
+                        id: String(item.id),
+                        name: String(item.name || ''),
+                        price: Number(item.price || 0),
+                        category: String(item.category || ''),
+                        description: String(item.description || ''),
+                        desc: String(item.description || ''),
+                        created_at: item.created_at,
+                        images: imgs,
+                        activeImgIdx: 0
+                    };
+                };
+
+                // 1. В один заход грузим категории, настройки и первые 3 карточки товара
+                const [categoriesResult, settingsResult, firstBatchResult] = await Promise.all([
                     db.from('categories').select('name').order('position'),
-                    db.from('site_settings').select('*')
+                    db.from('site_settings').select('*'),
+                    db.from('products')
+                        .select('*', { count: 'exact' })
+                        .order('created_at', { ascending: false })
+                        .range(0, BATCH_SIZE - 1)
                 ]);
 
                 if (categoriesResult.data) {
@@ -236,71 +267,37 @@ window.megatextileCloud = function () {
                     }
                 }
 
-                // 2. Порционная загрузка товаров (порциями по 3 товара)
-                // Предотвращает ошибку "canceling statement due to statement timeout"
-                const BATCH_SIZE = 3;
-                let from = 0;
-                let hasMore = true;
-                let loadedProducts = [];
-                let firstBatchDone = false;
+                if (!firstBatchResult || firstBatchResult.error) {
+                    if (firstBatchResult?.error) this.showError(firstBatchResult.error);
+                    return;
+                }
 
-                while (hasMore) {
-                    let result = null;
-                    let attempt = 0;
+                const firstItems = (firstBatchResult.data || []).map(mapProductRow);
+                this.products = firstItems;
+                this.isLoading = false; // Первые товары сразу на экране
 
-                    while (attempt < 3) {
-                        attempt++;
-                        try {
-                            result = await db.from('products')
+                // 2. Остальные карточки загружаем параллельно!
+                const totalCount = typeof firstBatchResult.count === 'number' ? firstBatchResult.count : 0;
+                if (firstItems.length >= BATCH_SIZE && (totalCount === 0 || firstItems.length < totalCount)) {
+                    this.isBackgroundLoading = true;
+                    const upper = totalCount > 0 ? totalCount : 24;
+                    const batchPromises = [];
+                    for (let from = BATCH_SIZE; from < upper; from += BATCH_SIZE) {
+                        batchPromises.push(
+                            db.from('products')
                                 .select('*')
                                 .order('created_at', { ascending: false })
-                                .range(from, from + BATCH_SIZE - 1);
-
-                            if (!result.error) break;
-                            await new Promise(r => setTimeout(r, 400 * attempt));
-                        } catch (e) {
-                            await new Promise(r => setTimeout(r, 400 * attempt));
+                                .range(from, from + BATCH_SIZE - 1)
+                        );
+                    }
+                    const restResults = await Promise.all(batchPromises);
+                    const combined = [...firstItems];
+                    for (const res of restResults) {
+                        if (res && !res.error && Array.isArray(res.data)) {
+                            combined.push(...res.data.map(mapProductRow));
                         }
                     }
-
-                    if (!result || result.error) {
-                        console.error('Ошибка загрузки порции товаров:', result?.error);
-                        if (!firstBatchDone) {
-                            this.showError(result?.error || new Error('Таймаут соединения с базой'));
-                        }
-                        break;
-                    }
-
-                    const data = result.data || [];
-                    if (data.length === 0) {
-                        hasMore = false;
-                        break;
-                    }
-
-                    const mapped = data.map(item => ({
-                        ...item,
-                        desc: item.description || '',
-                        images: Array.isArray(item.images) && item.images.length > 0
-                            ? item.images
-                            : ['https://images.unsplash.com/photo-1544441893-675973e31985?w=800'],
-                        activeImgIdx: 0
-                    }));
-
-                    loadedProducts.push(...mapped);
-                    this.products = [...loadedProducts];
-
-                    if (!firstBatchDone) {
-                        firstBatchDone = true;
-                        this.isLoading = false; // Первые товары сразу отображаются пользователю!
-                        this.isBackgroundLoading = hasMore;
-                    }
-
-                    if (data.length < BATCH_SIZE) {
-                        hasMore = false;
-                        this.isBackgroundLoading = false;
-                    } else {
-                        from += BATCH_SIZE;
-                    }
+                    this.products = combined;
                 }
             } catch (err) {
                 console.error('Ошибка загрузки данных из базы:', err);
@@ -401,7 +398,7 @@ window.megatextileCloud = function () {
                 if (db && db.auth) await db.auth.signOut();
             } catch (e) {}
             try {
-                if (this.tg?.BackButton) this.tg.BackButton.hide();
+                if (tgWebApp?.BackButton) tgWebApp.BackButton.hide();
             } catch (e) {}
         },
 
@@ -468,8 +465,8 @@ window.megatextileCloud = function () {
             const link = this.shareableAdminLink;
             const text = 'Вот ссылка с правами администратора каталога тканей VERTEX:';
             const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
-            if (this.tg?.openTelegramLink) {
-                this.tg.openTelegramLink(shareUrl);
+            if (tgWebApp?.openTelegramLink) {
+                tgWebApp.openTelegramLink(shareUrl);
             } else {
                 window.open(shareUrl, '_blank');
             }
@@ -565,19 +562,21 @@ window.megatextileCloud = function () {
         // ==================== МОДАЛЬНОЕ ОКНО ПРОСМОТРА ====================
         openQuickView(product, initialImgIdx = 0) {
             this.haptic('light');
-            this.modalProduct = product;
+            this.modalProduct = unproxy(product);
             this.modalImgIdx = initialImgIdx || product.activeImgIdx || 0;
             document.body.style.overflow = 'hidden';
-            if (this.tg?.BackButton) this.tg.BackButton.show();
+            try { if (tgWebApp?.BackButton) tgWebApp.BackButton.show(); } catch (e) {}
         },
 
         closeQuickView() {
             this.haptic('light');
             this.modalProduct = null;
             document.body.style.overflow = '';
-            if (this.tg?.BackButton && this.view === 'catalog') {
-                this.tg.BackButton.hide();
-            }
+            try {
+                if (tgWebApp?.BackButton && this.view === 'catalog') {
+                    tgWebApp.BackButton.hide();
+                }
+            } catch (e) {}
         },
 
         nextModalImage() {
@@ -806,23 +805,24 @@ window.megatextileCloud = function () {
             this.adminTab = 'products';
             this.haptic('light');
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            if (this.tg?.BackButton) this.tg.BackButton.show();
+            try { if (tgWebApp?.BackButton) tgWebApp.BackButton.show(); } catch (e) {}
         },
 
         editProduct(p) {
+            const rawP = unproxy(p) || {};
             this.form = {
-                id: p.id,
-                name: p.name,
-                price: p.price,
-                category: p.category,
-                desc: p.desc,
-                images: [...(p.images || [])]
+                id: String(rawP.id || ''),
+                name: String(rawP.name || ''),
+                price: Number(rawP.price || 0),
+                category: String(rawP.category || ''),
+                desc: String(rawP.desc || rawP.description || ''),
+                images: Array.from(unproxy(rawP.images) || [], String)
             };
             this.view = 'admin';
             this.adminTab = 'products';
             this.haptic('light');
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            if (this.tg?.BackButton) this.tg.BackButton.show();
+            try { if (tgWebApp?.BackButton) tgWebApp.BackButton.show(); } catch (e) {}
         },
 
         resetForm() {
@@ -843,7 +843,7 @@ window.megatextileCloud = function () {
             this.isCompressing = true;
             try {
                 for (const file of files) {
-                    const compressed = await compressImage(file, 1280, 1280, 0.82);
+                    const compressed = await compressImage(file, 900, 900, 0.78);
                     if (compressed) this.form.images.push(compressed);
                 }
                 this.haptic('success');
@@ -867,43 +867,82 @@ window.megatextileCloud = function () {
 
         async saveProduct() {
             if (this.isSaving) return;
-            if (!this.form.name.trim()) return alert('Укажите название ткани!');
-            if (!this.form.price || Number(this.form.price) <= 0) return alert('Укажите корректную цену!');
-            if (!this.form.category) return alert('Выберите категорию ткани!');
+            const rawForm = unproxy(this.form) || {};
+            const editId = rawForm.id ? String(rawForm.id) : null;
+            const cleanName = String(rawForm.name || '').trim();
+            const cleanPrice = Number(rawForm.price);
+            const cleanCategory = String(rawForm.category || '');
+            const cleanDesc = String(rawForm.desc || '').trim();
+
+            if (!cleanName) return alert('Укажите название ткани!');
+            if (!cleanPrice || cleanPrice <= 0) return alert('Укажите корректную цену!');
+            if (!cleanCategory) return alert('Выберите категорию ткани!');
 
             this.isSaving = true;
             try {
-                const finalImages = this.form.images.length
-                    ? [...this.form.images]
+                const rawImgs = Array.from(unproxy(rawForm.images) || [], String);
+                const finalImages = rawImgs.length
+                    ? rawImgs
                     : ['https://images.unsplash.com/photo-1544441893-675973e31985?w=800'];
 
                 const product = {
-                    name: this.form.name.trim(),
-                    price: Number(this.form.price),
-                    category: this.form.category,
-                    description: (this.form.desc || '').trim()
+                    name: cleanName,
+                    price: cleanPrice,
+                    category: cleanCategory,
+                    description: cleanDesc
                 };
 
-                if (this.form.id) {
-                    const existing = this.products.find(p => p.id === this.form.id);
-                    const imagesChanged = !existing || JSON.stringify(existing.images || []) !== JSON.stringify(finalImages);
-                    if (imagesChanged) {
+                if (editId) {
+                    const prevImgsJson = originalImagesById.get(editId);
+                    if (!prevImgsJson || prevImgsJson !== JSON.stringify(finalImages)) {
                         product.images = finalImages;
                     }
                 } else {
                     product.images = finalImages;
                 }
 
-                const result = this.form.id
-                    ? await db.from('products').update(product).eq('id', this.form.id).select('id')
+                const result = editId
+                    ? await db.from('products').update(product).eq('id', editId).select('id')
                     : await db.from('products').insert(product).select('id');
 
                 if (!this.assertWriteSuccess(result)) return;
 
+                const savedId = editId || String(result.data[0].id);
+                originalImagesById.set(savedId, JSON.stringify(finalImages));
+
+                // Обновляем список товаров локально без долгой перезагрузки всего каталога
+                if (editId) {
+                    this.products = this.products.map(p => {
+                        if (p.id !== editId) return p;
+                        return {
+                            ...unproxy(p),
+                            name: cleanName,
+                            price: cleanPrice,
+                            category: cleanCategory,
+                            description: cleanDesc,
+                            desc: cleanDesc,
+                            images: finalImages,
+                            activeImgIdx: 0
+                        };
+                    });
+                } else {
+                    this.products = [{
+                        id: savedId,
+                        name: cleanName,
+                        price: cleanPrice,
+                        category: cleanCategory,
+                        description: cleanDesc,
+                        desc: cleanDesc,
+                        images: finalImages,
+                        activeImgIdx: 0,
+                        created_at: new Date().toISOString()
+                    }, ...this.products];
+                }
+
                 this.resetForm();
                 this.view = 'catalog';
                 this.haptic('success');
-                await this.loadData();
+                try { if (tgWebApp?.BackButton) tgWebApp.BackButton.hide(); } catch (e) {}
             } catch (err) {
                 this.showError(err, true);
             } finally {
@@ -916,8 +955,9 @@ window.megatextileCloud = function () {
             if (!prod || !confirm('Вы точно хотите удалить ткань "' + prod.name + '"?')) return;
             const result = await db.from('products').delete().eq('id', id).select('id');
             if (!this.assertWriteSuccess(result)) return;
+            originalImagesById.delete(id);
+            this.products = this.products.filter(p => p.id !== id);
             this.haptic('warning');
-            await this.loadData();
         }
     };
 };
