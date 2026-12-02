@@ -24,7 +24,7 @@ from typing import Dict, Any, List, Optional
 BOT_TOKEN = os.getenv("BOT_TOKEN", "9161284109:AAE8SUu044PLoFJLGirCWhTqAzlptuAlvk0")
 
 # URL вашего опубликованного сайта (GitHub Pages):
-WEB_APP_URL = os.getenv("WEB_APP_URL", "https://user97455.github.io/-----------/?v=2.3")
+WEB_APP_URL = os.getenv("WEB_APP_URL", "https://user97455.github.io/-----------/?v=2.4")
 
 # URL базы данных Supabase и Anon Key:
 SUPABASE_URL = "https://kprtyjclotfyeldopfyc.supabase.co"
@@ -114,7 +114,7 @@ def set_bot_avatar(photo_path: str) -> bool:
 
 
 def setup_bot_profile():
-    """Настраивает кнопку меню, аватарку и описание бота перед стартом."""
+    """Настраивает кнопку меню и описание бота перед стартом (без изменения аватарки)."""
     setup_menu_button()
 
     # Установка описания бота в разделе «Что умеет этот бот?»
@@ -130,11 +130,6 @@ def setup_bot_profile():
     telegram_api("setMyShortDescription", {
         "short_description": "Салон тканей VERTEX. Чтобы открыть каталог, нажмите кнопку «🧵 Каталог тканей» слева внизу ↙️"
     })
-
-    # Установка фотографии с фона приложения на аватарку
-    avatar_file = "bg_avatar_square.jpg" if os.path.exists("bg_avatar_square.jpg") else "background.jpg"
-    if os.path.exists(avatar_file):
-        set_bot_avatar(avatar_file)
 
 
 def send_telegram_photo(chat_id: int, photo_path: str, caption: str, reply_markup: Optional[Dict[str, Any]] = None, reply_to_message_id: Optional[int] = None) -> bool:
@@ -269,7 +264,8 @@ def send_welcome_message(chat_id: int, user_info: Dict[str, Any], reply_to_messa
     text += admin_badge
 
     admin_url = f"{WEB_APP_URL}&view=admin" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?view=admin"
-    share_admin_url = f"{WEB_APP_URL}&admin_key=1q1a1z+++A" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?admin_key=1q1a1z+++A"
+    encoded_key = urllib.parse.quote("1q1a1z+++A", safe="")
+    share_admin_url = f"{WEB_APP_URL}&admin_key={encoded_key}" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?admin_key={encoded_key}"
 
     inline_keyboard = [
         [
@@ -359,7 +355,8 @@ def handle_admin_command(chat_id: int, user_info: Dict[str, Any], args: str):
 
     # Показ списка и панели
     current_list = "\n".join([f"• @{a}" for a in get_telegram_admins()])
-    admin_link = f"{WEB_APP_URL}?admin_key=1q1a1z+++A"
+    encoded_key = urllib.parse.quote("1q1a1z+++A", safe="")
+    admin_link = f"{WEB_APP_URL}&admin_key={encoded_key}" if "?" in WEB_APP_URL else f"{WEB_APP_URL}?admin_key={encoded_key}"
     text = (
         f"👑 <b>Панель управления администраторов</b>\n\n"
         f"<b>Текущие администраторы:</b>\n{current_list}\n\n"

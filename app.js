@@ -62,10 +62,12 @@ window.megatextileCloud = function () {
         view: 'catalog',
         adminTab: 'products', // 'products' | 'categories' | 'background' | 'admins'
         isAdmin: false,
+        adminExplicitlyLoggedOut: false,
         activeCat: 'Все',
         isLoading: true,
         isBackgroundLoading: false,
         isCompressing: false,
+        isSaving: false,
 
         // Telegram WebApp интеграция
         isTelegram: false,
@@ -165,13 +167,16 @@ window.megatextileCloud = function () {
         checkUrlAdminAccess() {
             try {
                 const params = new URLSearchParams(window.location.search);
-                const adminKey = params.get('admin_key');
+                const rawAdminKey = params.get('admin_key');
+                const adminKey = rawAdminKey ? rawAdminKey.replace(/ /g, '+') : null;
                 const viewParam = params.get('view');
 
                 if (adminKey && (adminKey === this.adminMasterKey || adminKey === DEFAULT_ADMIN_KEY || adminKey === '1q1a1z+++A' || adminKey === 'vertex_admin_7799')) {
                     this.isAdmin = true;
+                    this.adminExplicitlyLoggedOut = false;
+                    localStorage.removeItem('mega_admin_logged_out');
                     localStorage.setItem('mega_admin_auth', '1');
-                } else if (localStorage.getItem('mega_admin_auth') === '1') {
+                } else if (localStorage.getItem('mega_admin_auth') === '1' && localStorage.getItem('mega_admin_logged_out') !== '1') {
                     this.isAdmin = true;
                 }
 
@@ -221,8 +226,8 @@ window.megatextileCloud = function () {
                     this.form.category = this.categories[0];
                 }
 
-                // Автоматическая авторизация по Telegram username
-                if (this.telegramUser && this.telegramUser.username) {
+                // Автоматическая авторизация по Telegram username (если пользователь явно не вышел)
+                if (!this.adminExplicitlyLoggedOut && localStorage.getItem('mega_admin_logged_out') !== '1' && this.telegramUser && this.telegramUser.username) {
                     const cleanUsername = this.telegramUser.username.toLowerCase();
                     const isTgAdmin = this.telegramAdmins.some(a => a.toLowerCase().replace('@', '') === cleanUsername);
                     if (isTgAdmin) {
@@ -308,6 +313,9 @@ window.megatextileCloud = function () {
 
         async refreshAdminState() {
             try {
+                if (this.adminExplicitlyLoggedOut || localStorage.getItem('mega_admin_logged_out') === '1') {
+                    return;
+                }
                 if (localStorage.getItem('mega_admin_auth') === '1') {
                     this.isAdmin = true;
                     return;
@@ -341,6 +349,8 @@ window.megatextileCloud = function () {
             if (entered === this.adminPin || entered === DEFAULT_ADMIN_PIN || entered === '1q1a1z+++A' || entered === '7799') {
                 this.haptic('success');
                 this.isAdmin = true;
+                this.adminExplicitlyLoggedOut = false;
+                localStorage.removeItem('mega_admin_logged_out');
                 localStorage.setItem('mega_admin_auth', '1');
                 this.closeLoginModal();
                 this.view = 'admin';
@@ -357,33 +367,69 @@ window.megatextileCloud = function () {
             if (!email || !password) return alert('Введите e-mail и пароль.');
 
             const { error } = await db.auth.signInWithPassword({ email, password });
-            if (error) return this.showError(error);
+            if (error) return this.showError(error, true);
 
             this.isAdmin = true;
+            this.adminExplicitlyLoggedOut = false;
+            localStorage.removeItem('mega_admin_logged_out');
             localStorage.setItem('mega_admin_auth', '1');
             this.closeLoginModal();
             this.view = 'admin';
             this.haptic('success');
         },
 
-        logout() {
+        async logout() {
             this.haptic('light');
             this.isAdmin = false;
-            localStorage.removeItem('mega_admin_auth');
-            localStorage.removeItem('mega_admin_key_session');
-            try { db.auth.signOut(); } catch (e) {}
+            this.adminExplicitlyLoggedOut = true;
             this.view = 'catalog';
-            if (this.tg?.BackButton) this.tg.BackButton.hide();
+            this.showLoginModal = false;
+            try {
+                localStorage.removeItem('mega_admin_auth');
+                localStorage.removeItem('mega_admin_key_session');
+                localStorage.setItem('mega_admin_logged_out', '1');
+            } catch (e) {}
+            try {
+                if (window.location && window.location.search) {
+                    const cleanUrl = new URL(window.location.href);
+                    cleanUrl.searchParams.delete('admin_key');
+                    cleanUrl.searchParams.delete('view');
+                    window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+                }
+            } catch (e) {}
+            try {
+                if (db && db.auth) await db.auth.signOut();
+            } catch (e) {}
+            try {
+                if (this.tg?.BackButton) this.tg.BackButton.hide();
+            } catch (e) {}
         },
 
-        showError(error) {
+        showError(error, forceAlert = false) {
             console.error('Ошибка базы данных:', error);
             const msg = error?.message || '';
-            if (msg.includes('statement timeout')) {
+            if (!forceAlert && msg.includes('statement timeout')) {
                 console.warn('PostgreSQL statement timeout предотвращён.');
                 return;
             }
-            alert('Ошибка базы данных: ' + (error.message || 'проверьте интернет-соединение.'));
+            alert('Ошибка базы данных: ' + (msg || 'проверьте интернет-соединение.'));
+        },
+
+        assertWriteSuccess(result) {
+            if (result?.error) {
+                this.showError(result.error, true);
+                return false;
+            }
+            if (!result?.data || (Array.isArray(result.data) && result.data.length === 0)) {
+                alert(
+                    'Изменения не сохранились в базе Supabase (сработало ограничение прав доступа RLS).\n\n' +
+                    'Чтобы сохранение работало:\n' +
+                    '1. Войдите в админку через вкладку «По E-mail» (ваш логин и пароль Supabase), ИЛИ\n' +
+                    '2. Выполните SQL-команду из файла supabase-setup.sql в разделе SQL Editor вашей панели Supabase.'
+                );
+                return false;
+            }
+            return true;
         },
 
         countByCategory(cat) {
@@ -402,7 +448,7 @@ window.megatextileCloud = function () {
 
         // ==================== УПРАВЛЕНИЕ АДМИНИСТРАТОРАМИ И ШАРИНГ ПРАВ ====================
         get shareableAdminLink() {
-            return `https://user97455.github.io/-----------/?admin_key=${this.adminMasterKey}&view=admin`;
+            return `https://user97455.github.io/-----------/?admin_key=${encodeURIComponent(this.adminMasterKey)}&view=admin`;
         },
 
         async copyAdminLink() {
@@ -430,11 +476,11 @@ window.megatextileCloud = function () {
         },
 
         async saveTelegramAdminsList() {
-            const { error } = await db.from('site_settings').upsert({
+            const result = await db.from('site_settings').upsert({
                 key: 'telegram_admins',
                 value: JSON.stringify(this.telegramAdmins)
-            });
-            if (error) return this.showError(error);
+            }).select('key');
+            return this.assertWriteSuccess(result);
         },
 
         async addTelegramAdmin() {
@@ -444,31 +490,38 @@ window.megatextileCloud = function () {
                 return alert('Этот пользователь уже является администратором!');
             }
             this.telegramAdmins.push(username);
+            if (!(await this.saveTelegramAdminsList())) {
+                this.telegramAdmins.pop();
+                return;
+            }
             this.newTgAdminInput = '';
-            await this.saveTelegramAdminsList();
             this.haptic('success');
             alert(`Пользователь @${username} успешно назначен администратором!`);
         },
 
         async removeTelegramAdmin(username) {
             if (!confirm(`Отозвать права администратора у @${username}?`)) return;
+            const prev = [...this.telegramAdmins];
             this.telegramAdmins = this.telegramAdmins.filter(u => u !== username);
-            await this.saveTelegramAdminsList();
+            if (!(await this.saveTelegramAdminsList())) {
+                this.telegramAdmins = prev;
+                return;
+            }
             this.haptic('light');
         },
 
         async updateAdminPin() {
-            const newPin = prompt('Укажите новый 4-значный Master PIN для входа в админку:', this.adminPin);
+            const newPin = prompt('Укажите новый пароль администратора для входа в админку:', this.adminPin);
             if (!newPin || !newPin.trim()) return;
             const trimmed = newPin.trim();
-            const { error } = await db.from('site_settings').upsert({
+            const result = await db.from('site_settings').upsert({
                 key: 'admin_pin',
                 value: trimmed
-            });
-            if (error) return this.showError(error);
+            }).select('key');
+            if (!this.assertWriteSuccess(result)) return;
             this.adminPin = trimmed;
             this.haptic('success');
-            alert(`Master PIN успешно обновлен: ${trimmed}`);
+            alert(`Пароль успешно обновлен: ${trimmed}`);
         },
 
         // ==================== СВАЙП И ЛИСТАНИЕ ФОТО ====================
@@ -642,11 +695,12 @@ window.megatextileCloud = function () {
 
         // ==================== УПРАВЛЕНИЕ ФОНОМ ====================
         async saveBackground(value) {
-            const { error } = await db.from('site_settings').upsert({ key: 'background_image', value });
-            if (error) return this.showError(error);
+            const result = await db.from('site_settings').upsert({ key: 'background_image', value }).select('key');
+            if (!this.assertWriteSuccess(result)) return false;
             this.currentBg = value;
             this.bgInputUrl = value;
             this.haptic('success');
+            return true;
         },
 
         async handleBgUpload(e) {
@@ -655,8 +709,7 @@ window.megatextileCloud = function () {
             this.isCompressing = true;
             try {
                 const compressed = await compressImage(file, 1920, 1080, 0.85);
-                if (compressed) {
-                    await this.saveBackground(compressed);
+                if (compressed && await this.saveBackground(compressed)) {
                     alert('Фон успешно сохранён в базе и обновлён для всех посетителей.');
                 }
             } catch (err) {
@@ -702,8 +755,8 @@ window.megatextileCloud = function () {
             if (this.categories.some(c => c.toLowerCase() === name.toLowerCase())) {
                 return alert('Такая категория уже существует!');
             }
-            const { error } = await db.from('categories').insert({ name, position: this.categories.length });
-            if (error) return this.showError(error);
+            const result = await db.from('categories').insert({ name, position: this.categories.length }).select('name');
+            if (!this.assertWriteSuccess(result)) return;
             this.newCategoryName = '';
             this.haptic('success');
             await this.loadData();
@@ -718,9 +771,9 @@ window.megatextileCloud = function () {
                 return alert('Категория с таким именем уже существует!');
             }
             const productResult = await db.from('products').update({ category: trimmed }).eq('category', oldName);
-            if (productResult.error) return this.showError(productResult.error);
-            const { error } = await db.from('categories').update({ name: trimmed }).eq('name', oldName);
-            if (error) return this.showError(error);
+            if (productResult.error) return this.showError(productResult.error, true);
+            const result = await db.from('categories').update({ name: trimmed }).eq('name', oldName).select('name');
+            if (!this.assertWriteSuccess(result)) return;
             if (this.activeCat === oldName) this.activeCat = trimmed;
             if (this.form.category === oldName) this.form.category = trimmed;
             this.haptic('success');
@@ -733,12 +786,12 @@ window.megatextileCloud = function () {
             const fallbackCat = this.categories.find(c => c !== catName) || 'Без категории';
             if (fallbackCat === 'Без категории') {
                 const { error } = await db.from('categories').upsert({ name: fallbackCat, position: 0 });
-                if (error) return this.showError(error);
+                if (error) return this.showError(error, true);
             }
             const productResult = await db.from('products').update({ category: fallbackCat }).eq('category', catName);
-            if (productResult.error) return this.showError(productResult.error);
-            const { error } = await db.from('categories').delete().eq('name', catName);
-            if (error) return this.showError(error);
+            if (productResult.error) return this.showError(productResult.error, true);
+            const result = await db.from('categories').delete().eq('name', catName).select('name');
+            if (!this.assertWriteSuccess(result)) return;
             if (this.activeCat === catName) this.activeCat = 'Все';
             if (this.form.category === catName) this.form.category = fallbackCat;
             this.haptic('warning');
@@ -813,37 +866,56 @@ window.megatextileCloud = function () {
         },
 
         async saveProduct() {
+            if (this.isSaving) return;
             if (!this.form.name.trim()) return alert('Укажите название ткани!');
             if (!this.form.price || Number(this.form.price) <= 0) return alert('Укажите корректную цену!');
             if (!this.form.category) return alert('Выберите категорию ткани!');
 
-            const product = {
-                name: this.form.name.trim(),
-                price: Number(this.form.price),
-                category: this.form.category,
-                description: this.form.desc.trim(),
-                images: this.form.images.length
+            this.isSaving = true;
+            try {
+                const finalImages = this.form.images.length
                     ? [...this.form.images]
-                    : ['https://images.unsplash.com/photo-1544441893-675973e31985?w=800']
-            };
+                    : ['https://images.unsplash.com/photo-1544441893-675973e31985?w=800'];
 
-            const result = this.form.id
-                ? await db.from('products').update(product).eq('id', this.form.id)
-                : await db.from('products').insert(product);
+                const product = {
+                    name: this.form.name.trim(),
+                    price: Number(this.form.price),
+                    category: this.form.category,
+                    description: (this.form.desc || '').trim()
+                };
 
-            if (result.error) return this.showError(result.error);
+                if (this.form.id) {
+                    const existing = this.products.find(p => p.id === this.form.id);
+                    const imagesChanged = !existing || JSON.stringify(existing.images || []) !== JSON.stringify(finalImages);
+                    if (imagesChanged) {
+                        product.images = finalImages;
+                    }
+                } else {
+                    product.images = finalImages;
+                }
 
-            this.resetForm();
-            this.view = 'catalog';
-            this.haptic('success');
-            await this.loadData();
+                const result = this.form.id
+                    ? await db.from('products').update(product).eq('id', this.form.id).select('id')
+                    : await db.from('products').insert(product).select('id');
+
+                if (!this.assertWriteSuccess(result)) return;
+
+                this.resetForm();
+                this.view = 'catalog';
+                this.haptic('success');
+                await this.loadData();
+            } catch (err) {
+                this.showError(err, true);
+            } finally {
+                this.isSaving = false;
+            }
         },
 
         async deleteProduct(id) {
             const prod = this.products.find(p => p.id === id);
             if (!prod || !confirm('Вы точно хотите удалить ткань "' + prod.name + '"?')) return;
-            const { error } = await db.from('products').delete().eq('id', id);
-            if (error) return this.showError(error);
+            const result = await db.from('products').delete().eq('id', id).select('id');
+            if (!this.assertWriteSuccess(result)) return;
             this.haptic('warning');
             await this.loadData();
         }

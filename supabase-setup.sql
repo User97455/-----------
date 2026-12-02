@@ -57,7 +57,10 @@ insert into public.site_settings (key, value) values
   ('admin_master_key', 'vertex_admin_7799')
 on conflict (key) do nothing;
 
--- Для возможности редактирования из Telegram Mini App и по секретной ссылке/PIN-коду:
+-- Для возможности редактирования из Telegram Mini App и по секретной ссылке/паролю:
+drop policy if exists "Allow updates with admin access" on public.products;
+drop policy if exists "Allow category updates with admin access" on public.categories;
+drop policy if exists "Allow settings updates with admin access" on public.site_settings;
 create policy "Allow updates with admin access" on public.products for all to anon, authenticated using (true) with check (true);
 create policy "Allow category updates with admin access" on public.categories for all to anon, authenticated using (true) with check (true);
 create policy "Allow settings updates with admin access" on public.site_settings for all to anon, authenticated using (true) with check (true);
